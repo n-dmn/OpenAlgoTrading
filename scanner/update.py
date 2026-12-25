@@ -1,5 +1,6 @@
 """Add new daily candles fetched through the Kite connector.
 
+    python -m scanner.update fetch             fetch and merge with Kite Connect
     python -m scanner.update plan              what to fetch, as JSON
     python -m scanner.update apply ROWS.json   merge {symbol: [[date, o, h, l, c, v], ...]}
 """
@@ -7,6 +8,9 @@ import csv
 import datetime as dt
 import json
 import sys
+import time
+
+from broker.kite import KiteError, daily_candles
 
 from .data import Candle, load_candles, save_candles
 from .setups import INDEX
@@ -71,19 +75,46 @@ def apply(candles, rows, now):
     return notes
 
 
+def read_tokens():
+    with open(INSTRUMENTS, newline="") as f:
+        return {r["symbol"]: int(r["instrument_token"]) for r in csv.DictReader(f)}
+
+
+def fetch_rows(wanted, end, candles_for, pause=0.4):
+    """Fetch every symbol in a plan. A lost session stops the run."""
+    rows = {}
+    for symbol, token in wanted["symbols"].items():
+        try:
+            rows[symbol] = candles_for(token, wanted["from_date"], end)
+        except KiteError as e:
+            if e.signed_out:
+                raise
+            print(f"{symbol}: {e}")
+        time.sleep(pause)     # stay under the historical-data rate limit
+    return rows
+
+
+def save(candles, rows):
+    for note in apply(candles, rows, dt.datetime.now(IST)):
+        print(note)
+    save_candles(CANDLES, candles)
+    print(f"latest session: {candles[INDEX][-1].date}")
+
+
 def main(argv):
     candles = load_candles(CANDLES)
-    if argv[:1] == ["plan"]:
-        with open(INSTRUMENTS, newline="") as f:
-            tokens = {r["symbol"]: int(r["instrument_token"]) for r in csv.DictReader(f)}
-        print(json.dumps(plan(candles, tokens)))
+    if argv == ["plan"]:
+        print(json.dumps(plan(candles, read_tokens())))
+    elif argv == ["fetch"]:
+        today = dt.datetime.now(IST).date()
+        try:
+            rows = fetch_rows(plan(candles, read_tokens()), today, daily_candles)
+        except KiteError as e:
+            sys.exit(str(e))
+        save(candles, rows)
     elif len(argv) == 2 and argv[0] == "apply":
         with open(argv[1], encoding="utf-8-sig") as f:
-            rows = json.load(f)
-        for note in apply(candles, rows, dt.datetime.now(IST)):
-            print(note)
-        save_candles(CANDLES, candles)
-        print(f"latest session: {candles[INDEX][-1].date}")
+            save(candles, json.load(f))
     else:
         sys.exit(__doc__)
 

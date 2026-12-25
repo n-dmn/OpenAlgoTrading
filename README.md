@@ -40,6 +40,16 @@ In a terminal in this folder:
 It asks for the bot token from @BotFather without showing it, finds your chat id, saves both to
 `.env` (ignored by git) and sends a test message.
 
+## Connect Zerodha (read-only)
+
+Needs a Kite Connect app at developers.kite.trade on the paid plan (historical data), with its
+redirect URL set to `http://127.0.0.1`. Then, once each trading day:
+
+    python -m broker.kite login
+
+The key, secret and session stay in `.env`. The code only reads; it has no order functions.
+The session itself could place orders, so keep `.env` private.
+
 ## Schedule the evening scan
 
 In the Claude desktop app, Code tab: **Scheduled** (or **Routines**), new task, turn on
@@ -52,6 +62,5 @@ Press **Run now** once and approve the prompts. Allow only reading market data a
 
 ## Refresh prices
 
-The evening-scan skill adds new candles through the Kite connector. To rebuild the full history instead:
-`python -m scanner.fetch_kite` needs the paid Kite Connect data plan, the `kiteconnect`
-package, and `KITE_API_KEY` and `KITE_ACCESS_TOKEN`. It has not been run against a live key.
+`python -m scanner.update fetch` adds new candles through Kite Connect. Without it, the
+evening-scan skill uses the Kite connector. `python -m scanner.fetch_kite` rebuilds the full history.
