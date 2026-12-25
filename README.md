@@ -1,0 +1,57 @@
+# OpenAlgoTrading
+
+Agent-assisted swing and positional trading for NSE cash equity. It holds the scanner and two Claude skills in `skills/`: `evening-scan` and `telegram`.
+
+## Run the scanner
+
+Python 3.12, no extra packages.
+
+    python -m unittest
+    python -m scanner --capital 1000000
+
+It reads `data/candles.csv.gz` and `data/universe.csv` and writes `reports/watchlist-<date>.md`.
+
+## What it does
+
+1. Universe: `data/universe.csv`, built from a Tickertape screen of the Nifty 500
+   (within 15% of the 52-week high, 26-week return over 10%, ROE over 12%, positive
+   earnings growth, debt to equity under 1.5, market cap over Rs 5,000 crore).
+2. Gates: promoter pledge, traded value, uptrend (50-day above a rising 200-day),
+   6-month return ahead of the Nifty 50.
+3. Setups: breakout (measured-move target) and pullback (previous-high target).
+4. Only reward:risk of 2.5 or more with a stop within 8% is listed as a pick.
+5. Score 0-100: relative strength 40, reward:risk 30, range tightness 15, volume dry-up 15.
+
+All thresholds are in `scanner/config.py`.
+
+## Limits
+
+- Reward:risk compares distances. It says nothing about how often the target is reached.
+- The rules have not been backtested.
+- The universe file does not refresh itself.
+- News, filings, ASM/GSM lists and results dates are not checked by the code yet.
+
+## Set up Telegram
+
+In a terminal in this folder:
+
+    python -m notify setup
+
+It asks for the bot token from @BotFather without showing it, finds your chat id, saves both to
+`.env` (ignored by git) and sends a test message.
+
+## Schedule the evening scan
+
+In the Claude desktop app, Code tab: **Scheduled** (or **Routines**), new task, turn on
+**Only on this computer**, pick this folder, Weekdays, 6:30 PM. Instructions:
+
+    Read skills/evening-scan/SKILL.md and follow it. Only read data and send Telegram messages.
+
+Press **Run now** once and approve the prompts. Allow only reading market data and running
+`scanner` and `notify`. The app must be open and the computer awake.
+
+## Refresh prices
+
+The evening-scan skill adds new candles through the Kite connector. To rebuild the full history instead:
+`python -m scanner.fetch_kite` needs the paid Kite Connect data plan, the `kiteconnect`
+package, and `KITE_API_KEY` and `KITE_ACCESS_TOKEN`. It has not been run against a live key.
