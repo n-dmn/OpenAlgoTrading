@@ -1,0 +1,21 @@
+# Paper-trading runner. It joins the network of the OpenAlgo compose project.
+services:
+  trader:
+    build: .
+    image: openalgo-trader:latest
+    container_name: openalgo-trader
+    env_file: .env
+    environment:
+      OPENALGO_URL: http://openalgo-web:5000
+      TRADER_STATE: /app/state
+    volumes:
+      - ./state:/app/state
+    extra_hosts:
+      - host.docker.internal:host-gateway
+    networks: [openalgo]
+    restart: unless-stopped
+
+networks:
+  openalgo:
+    external: true
+    name: openalgo_default

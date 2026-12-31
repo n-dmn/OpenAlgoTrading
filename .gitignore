@@ -3,3 +3,5 @@ __pycache__/
 .env
 data/new_rows.json
 reports/message.txt
+state/
+venv/

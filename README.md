@@ -31,6 +31,29 @@ All thresholds are in `scanner/config.py`.
 - The universe file does not refresh itself.
 - News, filings, ASM/GSM lists and results dates are not checked by the code yet.
 
+## Paper-trade through OpenAlgo
+
+`trader/` runs the scanner's setups through a local OpenAlgo in Analyzer (sandbox) mode. It has no
+live mode.
+
+1. In OpenAlgo, turn **Analyzer mode** on, sign in to Zerodha, and copy your API key.
+2. Add `OPENALGO_API_KEY=...` to `.env` (see `.env.example`).
+3. Start it, then watch what it does:
+
+       docker compose up -d --build
+       docker compose logs -f
+
+Once a day it reads daily candles from OpenAlgo and scans. Then once a minute in market hours it
+buys a pick whose price has traded through the trigger, and sells at the stop or target.
+
+- Stop every order: create a file named `KILL` in `state/`. Delete it to resume. Stops and targets
+  are not watched while it exists, or while the runner is not running.
+- Records: `state/events.jsonl` (everything) and `state/state.json` (what it holds).
+- It refuses to send orders when OpenAlgo is not in Analyzer mode. The mode is one switch for the
+  whole of OpenAlgo, so switching to live for manual trading pauses the runner.
+- An order whose outcome is unknown engages `KILL` and is never retried. Check the order book, then
+  fix that symbol in `state/state.json`.
+
 ## Set up Telegram
 
 In a terminal in this folder:
